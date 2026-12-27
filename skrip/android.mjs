@@ -21,4 +21,6 @@ fs.writeFileSync(f,g);
 f='android/app/src/main/AndroidManifest.xml';let m=fs.readFileSync(f,'utf8');
 m=m.replace('android:allowBackup="true"','android:allowBackup="false"');
 if(!m.includes('POST_NOTIFICATIONS'))m=m.replace('<application','<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application');
-fs.writeFileSync(f,m);console.log('versi',n);
+fs.writeFileSync(f,m);// Isi aplikasi selalu pas di antara bar jam dan bar bawah, sama di semua versi Android
+fs.writeFileSync('android/app/src/main/java/com/oqvanta/pesanin/MainActivity.java',fs.readFileSync('skrip/MainActivity.java'));
+console.log('versi',n);

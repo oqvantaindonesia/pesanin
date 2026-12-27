@@ -4,5 +4,5 @@
   "webDir": "www",
   "backgroundColor": "#ffffff",
   "android": { "allowMixedContent": false },
-  "plugins": { "SystemBars": { "style": "LIGHT" }, "LocalNotifications": { "iconColor": "#C4161C" } }
+  "plugins": { "SystemBars": { "style": "LIGHT", "insetsHandling": "disable" }, "LocalNotifications": { "iconColor": "#C4161C" } }
 }
