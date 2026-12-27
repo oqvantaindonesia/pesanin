@@ -1,0 +1,16 @@
+{
+  "name": "pesanin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "siapkan": "node skrip/siapkan.mjs" },
+  "dependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/local-notifications": "^8.0.0",
+    "@fontsource/figtree": "^5.0.0",
+    "qrcode-generator": "1.4.4"
+  },
+  "devDependencies": { "@capacitor/assets": "^3.0.5", "@capacitor/cli": "^8.0.0" }
+}

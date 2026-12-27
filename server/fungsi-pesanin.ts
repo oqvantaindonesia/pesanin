@@ -44,6 +44,14 @@ async function salin(toko: string, store: string, token: string) {
   return rpc("pm_cashq_salin", { p_toko: toko, p_nama: s?.data?.store ?? null, p_pajak: Number(s?.data?.tax) || 0, p_produk: produk });
 }
 
+// Hanya admin OQVANTA Kontrol. Yang menentukan server CASH Q, tempat daftar adminnya disimpan.
+async function admin(token: unknown) {
+  if (typeof token !== "string" || token.length < 20 || token.length > 4000) throw new Tolak("Masuk ke OQVANTA Kontrol dulu.", 401);
+  const r = await fetch(CQ + "/rest/v1/rpc/oq_is_admin", { method: "POST", headers: { apikey: CQK, Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: "{}" });
+  if (r.status >= 500) throw new Tolak("Server OQVANTA Kontrol belum bisa dihubungi. Coba lagi.", 502);
+  if (!r.ok || (await r.json()) !== true) throw new Tolak("Akun ini bukan admin OQVANTA.", 403);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: H });
   try {
@@ -84,17 +92,48 @@ Deno.serve(async (req) => {
       return jawab({ produk: await salin(data.toko, p.store_id, b.token) });
     }
 
+    if (b.aksi === "kontrol") {
+      await admin(b.token);
+      if (b.minta === "notif") return jawab(await rpc("pm_kontrol_notif", {}));
+      if (b.minta === "kirim") {
+        const judul = String(b.judul ?? "").trim(), isi = String(b.isi ?? "").trim(), untuk = String(b.untuk ?? "semua");
+        if (judul.length < 2 || judul.length > 80 || isi.length > 600 || !["semua", "owner", "karyawan"].includes(untuk)) throw new Tolak("Judul 2 sampai 80 huruf, isi paling banyak 600 huruf.");
+        const { data, error } = await db.from("pm_notif").insert({ judul, isi, untuk }).select().single();
+        if (error) { console.error(error.message); throw new Tolak("Notifikasi belum terkirim. Coba lagi.", 500); }
+        return jawab(data);
+      }
+      if (b.minta === "tarik") {
+        if (!/^[0-9a-f-]{36}$/i.test(String(b.id))) throw new Tolak("Notifikasi tidak ditemukan.");
+        const { error } = await db.from("pm_notif").delete().eq("id", b.id);
+        if (error) throw new Tolak("Notifikasi belum bisa ditarik. Coba lagi.", 500);
+        return jawab({ ok: true });
+      }
+      if (b.minta === "rujukan") return jawab(await rpc("pm_kontrol_rujukan", {}));
+      throw new Tolak("Tidak dikenali.");
+    }
+
     if (b.aksi === "daftar") {
       const email = String(b.email ?? "").trim().toLowerCase(), nama = String(b.nama ?? "").trim(), toko = String(b.toko ?? "").trim(), sandi = String(b.password ?? "");
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 120 || /@karyawan\./.test(email)) throw new Tolak("Email tidak valid.");
       if (!nama || !toko || toko.length > 40) throw new Tolak("Isi nama Anda dan nama toko.");
       if (sandi.length < 8 || sandi.length > 72) throw new Tolak("Password minimal 8 karakter.");
+      const ref = String(b.ref ?? "").trim().toUpperCase();
+      if (ref) {
+        const r = /^[A-Z0-9]{4,12}$/.test(ref) ? await fetch(CQ + "/rest/v1/rpc/oq_referral_cek", { method: "POST", headers: { apikey: CQK, "Content-Type": "application/json" }, body: JSON.stringify({ p_kode: ref }) }) : null;
+        if (r && !r.ok) throw new Tolak("Kode referral belum bisa diperiksa. Coba lagi.", 502);
+        if (!r || (await r.json()) === null) throw new Tolak("Kode referral tidak ditemukan atau sudah tidak aktif. Periksa lagi atau kosongkan.");
+      }
       const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "x";
       if (!(await rpc("pm_batasi", { p_kunci: "daftar:" + ip, p_maks: 5 })) || !(await rpc("pm_batasi", { p_kunci: "daftar", p_maks: 300 }))) throw new Tolak("Terlalu banyak pendaftaran hari ini. Coba lagi besok.", 429);
       const { data, error } = await db.auth.admin.createUser({ email, password: sandi, email_confirm: true, app_metadata: { belum_verifikasi: true } });
       if (error) throw new Tolak(/already|exist/i.test(error.message) ? "Email ini sudah punya akun. Langsung masuk saja." : /password/i.test(error.message) ? "Password terlalu mudah ditebak. Coba yang lain." : "Belum bisa mendaftar. Coba lagi.");
       const d = await db.rpc("pm_daftarkan", { p_user: data.user.id, p_nama: nama, p_toko: toko });
       if (d.error) { console.error(d.error.message); await db.auth.admin.deleteUser(data.user.id); throw new Tolak("Belum bisa mendaftar. Coba lagi.", 500); }
+      if (ref) {
+        const a = await db.from("pm_akun").select("toko").eq("id", data.user.id).single();
+        const t = a.data && await db.from("pm_toko").update({ ref }).eq("id", a.data.toko);
+        if (!t || t.error) console.error("ref", ref, a.error?.message ?? t?.error?.message);
+      }
       return jawab({ ok: true });
     }
     throw new Tolak("Tidak dikenali.");

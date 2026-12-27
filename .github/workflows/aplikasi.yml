@@ -1,0 +1,64 @@
+# Merakit aplikasi penjual (Capacitor) menjadi APK, lalu mencobanya di Android tiruan.
+name: Aplikasi Android
+on:
+  push:
+    branches: [main, aplikasi]
+    paths-ignore: ['README.md', 'server/**']
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  rakit:
+    runs-on: ubuntu-latest
+    env:
+      ADA_KUNCI: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.KEYSTORE_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm install
+      - run: npm run siapkan
+      - run: npx cap add android
+      - run: npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff'
+      - run: npx cap sync android
+      - run: node skrip/android.mjs ${{ github.run_number }}
+      - name: Rakit APK dan AAB
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SANDI: ${{ secrets.KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.KEY_ALIAS }}
+          SANDI_KUNCI: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export KS_FILE="$RUNNER_TEMP/kunci.keystore"
+          trap 'rm -f "$KS_FILE"' EXIT
+          if [ "$ADA_KUNCI" = true ]; then
+            NAMA=Pesanin; export KS_PASS="$SANDI" KS_ALIAS="${ALIAS:-cashq}" KS_KEYPASS="${SANDI_KUNCI:-$SANDI}"
+            printf '%s' "$KEYSTORE_BASE64" | base64 -di > "$KS_FILE"
+          else
+            echo "::warning::Kunci tetap belum diisi. APK ini hanya untuk dicoba: versi berikutnya harus uninstall dulu."
+            NAMA=Pesanin-UJI; export KS_PASS=$(openssl rand -hex 12) KS_ALIAS=uji; export KS_KEYPASS="$KS_PASS"
+            keytool -genkeypair -storetype PKCS12 -keystore "$KS_FILE" -alias uji -keyalg RSA -keysize 2048 -validity 365 -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=Uji Pesanin"
+          fi
+          (cd android && chmod +x gradlew && ./gradlew --no-daemon assembleRelease bundleRelease)
+          mkdir hasil
+          cp android/app/build/outputs/apk/release/app-release.apk "hasil/$NAMA-1.0.${{ github.run_number }}.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "hasil/$NAMA-1.0.${{ github.run_number }}.aab"
+          "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner" verify --print-certs hasil/*.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: Pesanin-apk, path: hasil/*.apk }
+      - uses: actions/upload-artifact@v4
+        with: { name: Pesanin-aab-playstore, path: hasil/*.aab }
+  uji:
+    needs: rakit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: Pesanin-apk, path: apk }
+      - run: bash skrip/uji.sh apk/*.apk com.oqvanta.pesanin
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: hasil-uji, path: uji/ }
