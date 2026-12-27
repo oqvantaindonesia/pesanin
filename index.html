@@ -2,6 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://kwqthmgqmvkrmdfayinh.supabase.co https://fpbdpiihxygjaqspcjka.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Aplikasi Pesanin</title>
 <meta name="claude:search" content="Pesanin by OQVANTA: pelanggan scan QR di meja, memilih makanan dan minuman, lalu mengirim pesanan dari HP. Pemilik toko masuk dengan akun CASH Q untuk melihat dashboard, pesanan masuk, menu, laporan, dan mencetak kartu QR meja. Dikenal juga sebagai QR order atau self order. Putih dan merah, menu di bawah.">
@@ -135,7 +136,7 @@ dialog{width:min(540px,100vw);max-width:none;max-height:92vh;margin:auto auto 0;
 <symbol id="i-uang" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2.500"/><circle cx="12" cy="12" r="2.700"/><path d="M6.500 12h.01M17.500 12h.01"/></symbol>
 <symbol id="i-tambah" viewBox="0 0 24 24"><path d="M12 5.500v13M5.500 12h13"/></symbol><symbol id="i-kurang" viewBox="0 0 24 24"><path d="M5.500 12h13"/></symbol>
 </defs></svg>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="qrcode.js"></script>
 <script>
 {
 // ===== Pengaturan
@@ -164,7 +165,7 @@ const Asli={
   const c=await this.req('POST','/auth/v1/token?grant_type=password',{email:em,password:pw},null,CQ),j=await this.fungsi({aksi:'masuk',token:c.access_token});ls('pm-cq',{rt:c.refresh_token});segarkan.t=Date.now();this.pasang(j)},
  async sinkron(){const c=ls('pm-cq');if(!c)throw new Error('Keluar, lalu masuk lagi dengan CASH Q.');let t;try{t=await this.req('POST','/auth/v1/token?grant_type=refresh_token',{refresh_token:c.rt},null,CQ)}catch(e){if(!e.putus)ls('pm-cq',null);throw e.putus?e:new Error('Sesi CASH Q berakhir. Keluar, lalu masuk lagi dengan CASH Q.')}ls('pm-cq',{rt:t.refresh_token});return this.fungsi({aksi:'sinkron',token:t.access_token})},
  keluar(){const s=this.ss,c=ls('pm-cq');this.pasang(null);ls('pm-cq',null);if(c)this.req('POST','/auth/v1/token?grant_type=refresh_token',{refresh_token:c.rt},null,CQ).then(t=>this.req('POST','/auth/v1/logout?scope=local',{},t.access_token,CQ)).catch(()=>{});if(s)this.req('POST','/auth/v1/logout?scope=local',{},s.at).catch(()=>{})},
- menu(k){return this.rpc('pm_menu',{p_kode:k})},pesan(id,k,m,n,i){return this.rpc('pm_pesan',{p_id:id,p_kode:k,p_meja:m,p_nama:n,p_items:i})},status(ids){return this.rpc('pm_status',{p_ids:ids})},
+ menu(k){return this.rpc('pm_menu_ringan',{p_kode:k})},foto(k,ids){return this.rpc('pm_foto',{p_kode:k,p_ids:ids})},pesan(id,k,m,n,i){return this.rpc('pm_pesan',{p_id:id,p_kode:k,p_meja:m,p_nama:n,p_items:i})},status(ids){return this.rpc('pm_status',{p_ids:ids})},
  saya(){return this.rpcT('pm_saya')},atur(m,b){return this.rpcT('pm_atur',{p_meja:m,p_buka:b})},tahap(id,t){return this.rpcT('pm_tahap',{p_id:id,p_tahap:t})},
  simpan(m){return this.rpcT('pm_menu_simpan',{p_id:m.id||null,p_nama:m.nama,p_harga:m.harga,p_jenis:m.jenis,p_foto:m.foto,p_habis:m.habis})},hapus(id){return this.rpcT('pm_menu_hapus',{p_id:id})},laporan(n){return this.rpcT('pm_laporan',{p_hari:n})},riwayat(){return this.rpcT('pm_riwayat')}
 };
@@ -223,7 +224,16 @@ function rMeja(){
 }
 function dKer(){const a=isiK(),h=hit(a);if(!a.length)return tutup();const n=$('nN')?.value??ls('pm-nama')??'';
  dlg(`<div><div class="sp"><h2 id="dgT">Pesanan meja ${meja}</h2><button class="lk" data-a="tutup">Tutup</button></div><div>${a.map(i=>`<div class="kn"><div><h3>${esc(i.nama)}</h3><span class="mut">${rp(i.harga*i.qty)}</span></div>${step(i.id,i.qty,i.nama)}<input data-c="${esc(i.id)}" maxlength="80" aria-label="Catatan untuk ${esc(i.nama)}" placeholder="Catatan, misalnya tidak pedas" value="${esc(i.catatan)}"></div>`).join('')}</div><label>Nama (boleh kosong)<input id="nN" maxlength="40" value="${esc(n)}" autocomplete="given-name"></label>${h.pajak?`<div class="sp"><span>Pajak</span><span>${rp(h.pajak)}</span></div>`:''}<div class="sp"><h2>Total</h2><h2>${rp(h.total)}</h2></div><button class="bt" data-a="kirim">Kirim Pesanan</button><p class="mut" style="text-align:center">Bayarnya nanti di kasir.</p></div>`)}
-async function muatMeja(){const k=kode;try{const t=await API.menu(k);if(k!==kode)return;if(t){T=t;galat=''}else{T=null;galat='Toko tidak ditemukan'}}catch(e){if(!T)galat=e.message.replace(/\.$/,'')}if(hal==='meja')render();await muatNota()}
+// Foto menu diunduh sekali saja, lalu disimpan di HP. Yang berubah diunduh lagi karena tandanya (fv) ikut berubah.
+const FT={m:new Map(),db:null};
+const ftDb=()=>FT.db??=new Promise(r=>{try{const q=indexedDB.open('pesanin-foto',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch{r(null)}});
+const ftOp=async(mode,f)=>{const d=await ftDb();if(!d)return null;return new Promise(r=>{try{const s=d.transaction('f',mode).objectStore('f'),q=f(s);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch{r(null)}})};
+const ftIsi=a=>{for(const m of a)if(m.fv&&!m.foto&&FT.m.has(m.fv))m.foto=FT.m.get(m.fv);return a};
+async function ftAmbil(k,a){let B=ftIsi(a).filter(m=>m.fv&&!m.foto);if(!B.length)return;
+ await Promise.all(B.map(async m=>{const v=await ftOp('readonly',s=>s.get(m.fv));if(v)FT.m.set(m.fv,v)}));B=ftIsi(B).filter(m=>!m.foto);render();
+ for(let i=0;i<B.length;i+=6){let j;try{j=await API.foto(k,B.slice(i,i+6).map(m=>m.id))}catch{return}for(const m of B.slice(i,i+6)){const v=j?.[m.id];if(!v)continue;m.foto=v;FT.m.set(m.fv,v);ftOp('readwrite',s=>s.put(v,m.fv))}render()}
+ if((await ftOp('readonly',s=>s.count()))>800)ftOp('readwrite',s=>s.clear())}
+async function muatMeja(){const k=kode;try{const t=await API.menu(k);if(k!==kode)return;if(t){ftIsi(t.menu);T=t;galat='';ftAmbil(k,t.menu)}else{T=null;galat='Toko tidak ditemukan'}}catch(e){if(!T)galat=e.message.replace(/\.$/,'')}if(hal==='meja')render();await muatNota()}
 async function muatNota(){const ids=(ls(kNota())||[]).slice(-10);if(!ids.length)return;try{const n=await API.status(ids);if(hal!=='meja')return;if(n.some(o=>o.tahap==='siap'&&nota.some(l=>l.id===o.id&&l.tahap==='baru'))){ting();toast('Pesanan Anda sudah siap');try{navigator.vibrate?.([300,150,300])}catch{}}nota=n;render()}catch{}}
 
 // ===== Masuk
@@ -303,7 +313,7 @@ async function muatToko(p){
  catch(e){if(e.putus){$('net').textContent='Offline';$('net').className='net off'}if(!DEMO&&!Asli.ss){hal='masuk';fmode='awal';render()}if(p)throw e}}
 async function segarkan(){if(Date.now()-segarkan.t<6e4)return;segarkan.t=Date.now();await API.sinkron();await muatToko();await muatTM()}
 segarkan.t=0;
-async function muatTM(){try{TM=(await API.menu(D.kode))?.menu||[];if(hal==='toko')render()}catch{}}
+async function muatTM(){try{const k=D.kode,a=ftIsi((await API.menu(k))?.menu||[]);TM=a;if(hal==='toko')render();ftAmbil(k,a)}catch{}}
 async function muatLP(){if(!om())return;try{LP=await API.laporan(tab==='laporan'?hariLP:7);if(hal==='toko')render()}catch{}}
 async function muatRW(){try{RW=await API.riwayat();if(hal==='toko')render()}catch{}}
 
@@ -346,7 +356,7 @@ const A={
   if(!o){pend??={id:crypto.randomUUID(),s};try{o=await API.pesan(pend.id,kode,meja,n,a.map(x=>({id:x.id,qty:x.qty,catatan:x.catatan})))}catch(e){if(!e.putus){pend=null;API.menu(kode).then(t=>{if(t){T=t;render()}}).catch(()=>{})}throw e}}
   pend=null;K={};ls(kNota(),[...(ls(kNota())||[]),o.id].slice(-10));nota=[o,...nota];sub='pesanan';tutup();render();scrollTo(0,0);toast('Pesanan sudah terkirim')},
  fm:m=>{fmode=m;render();$('fm').querySelector('input')?.focus({preventScroll:true})},keluar(){API.keluar();D=TM=LP=RW=lama=null;tab='dash';fmode='awal';hal='masuk';tutupS();if(location.hash)history.replaceState(null,'',location.pathname+location.search);render()},
- tab(t){pindah(t)},pilih(id){PO=id;if(innerWidth<=640)bukaS('o',{id});render()},fil(f){fil=f;render()},lihat:id=>bukaS('o',{id}),mj:n=>bukaS('mj',{n:+n}),ts:()=>tutupS(),mu:id=>bukaS('mu',{id}),
+ tab(t){pindah(t)},pilih(id){PO=id;if(innerWidth<=640)bukaS('o',{id});render()},fil(f){fil=f;render()},lihat:id=>bukaS('o',{id}),mj:n=>bukaS('mj',{n:+n}),ts:()=>tutupS(),async mu(id){const m=TM?.find(x=>x.id===id);if(m){await ftAmbil(D.kode,[m]);if(m.fv&&!m.foto){toast('Fotonya belum terunduh. Coba lagi.');return}}bukaS('mu',{id})},
  atur:()=>{hal2('pengaturan');bukaS('atur')},cashq:()=>bukaS('cashq'),tanya:()=>bukaS('tanya'),
  async ambil(){segarkan.t=0;await segarkan();toast('Produk CASH Q sudah diperbarui')},
  async buka(){D=await API.atur(null,!D.buka);render()},async jm(){const n=Math.round(+$('jM').value);if(!(n>=1&&n<=200)){toast('Jumlah meja 1 sampai 200.');return}D=await API.atur(n,null);render();toast('Jumlah meja tersimpan')},
@@ -368,7 +378,7 @@ function rute(){let h='';try{h=decodeURIComponent(location.hash.slice(1)).toLowe
  if(m){const k=m[1];meja=+m[2];if(k!==kode){kode=k;T=null;K={};nota=[];galat='';pend=null;kat=''}hal='meja';render();muatMeja()}
  else{hal=DEMO||Asli.ss?'toko':'masuk';render();if(hal==='toko')muatToko(1).catch(e=>{if(!D){hal='masuk';fmode='awal';render()}toast(e.message)})}}
 addEventListener('hashchange',()=>{rute();scrollTo(0,0)});
-setInterval(()=>{if(document.hidden&&!(NAT&&hal==='toko'))return;if(hal==='toko')muatToko();else if(hal==='meja'&&nota.some(jalanO))muatNota()},4000);
+setInterval(()=>{if(document.hidden&&!(NAT&&hal==='toko'))return;if(hal==='toko'){if(!muatToko.b){muatToko.b=1;muatToko().finally(()=>muatToko.b=0)}}else if(hal==='meja'&&nota.some(jalanO))muatNota()},4000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(hal==='toko')muatToko();if(hal==='meja')muatMeja()}});
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({K,tab,sub}));const mulai=d=>{rute();if(d){K=d.K||{};tab=d.tab||tab;sub=d.sub||sub;render()}setTimeout(()=>scrollTo(0,0),60)};
 hot?.ready?hot.ready(mulai):mulai(hot?.data);

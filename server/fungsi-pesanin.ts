@@ -44,6 +44,12 @@ async function salin(toko: string, store: string, token: string) {
   return rpc("pm_cashq_salin", { p_toko: toko, p_nama: s?.data?.store ?? null, p_pajak: Number(s?.data?.tax) || 0, p_produk: produk });
 }
 
+// Karyawan yang sudah dinonaktifkan atau dihapus di CASH Q ikut kehilangan akses di Pesanin
+async function staf(p: { role: string; store_id: string }, token: string) {
+  if (p.role !== "owner" && p.role !== "manager") return;
+  const a = await cq(`/rest/v1/profiles?store_id=eq.${p.store_id}&approved=is.true&select=id,role&limit=1000`, token);
+  if (Array.isArray(a) && a.length && a.length < 1000) await rpc("pm_staf", { p_store: p.store_id, p_aktif: a });
+}
 // Hanya admin OQVANTA Kontrol. Yang menentukan server CASH Q, tempat daftar adminnya disimpan.
 async function admin(token: unknown) {
   if (typeof token !== "string" || token.length < 20 || token.length > 4000) throw new Tolak("Masuk ke OQVANTA Kontrol dulu.", 401);
@@ -72,6 +78,7 @@ Deno.serve(async (req) => {
       }
       const toko = await rpc("pm_cashq_sambung", { p_user: a.id, p_cashq_id: u.id, p_cashq_store: p.store_id, p_peran: p.role, p_nama: p.name ?? "", p_toko: p.name ?? "Toko" });
       const produk = await salin(toko, p.store_id, b.token);
+      await staf(p, b.token);
       const l = await db.auth.admin.generateLink({ type: "magiclink", email: a.email });
       if (l.error) throw new Tolak("Belum bisa masuk. Coba lagi.", 500);
       const s = await createClient(URL_, KUNCI, op).auth.verifyOtp({ type: "magiclink", token_hash: l.data.properties.hashed_token });
@@ -89,7 +96,9 @@ Deno.serve(async (req) => {
       }
       const { data } = await db.from("pm_akun").select("toko, pm_toko!inner(cashq_store)").eq("cashq_id", u.id).eq("pm_toko.cashq_store", p.store_id).maybeSingle();
       if (!data) throw new Tolak("Masuk dengan CASH Q dulu.", 401);
-      return jawab({ produk: await salin(data.toko, p.store_id, b.token) });
+      const produk = await salin(data.toko, p.store_id, b.token);
+      await staf(p, b.token);
+      return jawab({ produk });
     }
 
     if (b.aksi === "kontrol") {
@@ -123,7 +132,7 @@ Deno.serve(async (req) => {
         if (r && !r.ok) throw new Tolak("Kode referral belum bisa diperiksa. Coba lagi.", 502);
         if (!r || (await r.json()) === null) throw new Tolak("Kode referral tidak ditemukan atau sudah tidak aktif. Periksa lagi atau kosongkan.");
       }
-      const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "x";
+      const ip = req.headers.get("cf-connecting-ip") || (req.headers.get("x-forwarded-for") ?? "").split(",").pop()!.trim() || "x";
       if (!(await rpc("pm_batasi", { p_kunci: "daftar:" + ip, p_maks: 5 })) || !(await rpc("pm_batasi", { p_kunci: "daftar", p_maks: 300 }))) throw new Tolak("Terlalu banyak pendaftaran hari ini. Coba lagi besok.", 429);
       const { data, error } = await db.auth.admin.createUser({ email, password: sandi, email_confirm: true, app_metadata: { belum_verifikasi: true } });
       if (error) throw new Tolak(/already|exist/i.test(error.message) ? "Email ini sudah punya akun. Langsung masuk saja." : /password/i.test(error.message) ? "Password terlalu mudah ditebak. Coba yang lain." : "Belum bisa mendaftar. Coba lagi.");
