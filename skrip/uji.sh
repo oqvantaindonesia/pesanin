@@ -40,11 +40,20 @@ adb exec-out screencap -p > uji/1-awal.png
 echo "beban: $(adb shell uptime)"; adb shell top -b -n 2 -d 4 -m 6 -o PID,%CPU,ARGS | grep -v "^$" | tail -7
 lihat "Masuk dengan CASH Q" && ok "Halaman awal tampil" || gagal "Halaman awal tidak tampil"
 ketuk "Masuk dengan CASH Q"; lihat "ID karyawan\|Email atau ID\|Password" && ok "Masuk CASH Q tampil" || gagal "Masuk CASH Q tidak tampil"; adb exec-out screencap -p > uji/2-cashq.png
-adb shell input keyevent 4; sleep 2; lihat "Daftar toko baru" && ok "Tombol kembali HP bekerja" || gagal "Tombol kembali HP tidak bekerja"
+# tekan kembali pertama menutup keyboard, yang kedua kembali ke halaman awal
+adb shell input keyevent 4; sleep 2; timeout 40 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml uji/u.xml >/dev/null 2>&1; grep -q "Daftar toko baru" uji/u.xml || { adb shell input keyevent 4; sleep 2; }
+lihat "Daftar toko baru" && ok "Tombol kembali HP bekerja" || gagal "Tombol kembali HP tidak bekerja"
 ketuk "Daftar toko baru"; lihat "Kode referral" && ok "Daftar toko tampil" || gagal "Daftar toko tidak tampil"; adb exec-out screencap -p > uji/3-daftar.png
 adb shell input keyevent 4; sleep 2; depan && ok "Aplikasi tetap terbuka" || gagal "Aplikasi tertutup"
 adb shell input keyevent 3; sleep 3; adb shell monkey -p "$ID" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 4
 [ -n "$(adb shell pidof "$ID")" ] && ok "Aplikasi tetap hidup setelah ditinggal lalu dibuka lagi" || gagal "Aplikasi mati"
+python3 -m pip install -q pillow --break-system-packages 2>/dev/null; python3 - <<'P' || true
+import base64,io
+from PIL import Image
+for n in ('1-awal','3-daftar'):
+    im=Image.open(f'uji/{n}.png').convert('RGB'); im=im.resize((360,im.height*360//im.width)); b=io.BytesIO(); im.save(b,'JPEG',quality=60)
+    print('FOTO',n,base64.b64encode(b.getvalue()).decode())
+P
 adb logcat -d > uji/log.txt;
 if [ $N = 1 ]; then echo "=== catatan Android ==="; grep -nE "FATAL|Fatal signal|DEBUG  *:|am_crash|ANR in|Force finishing|Process .*died|has died|Renderer|chromium|Capacitor|ActivityTaskManager|Killing|lowmemorykiller|WindowManager: .*oqvanta" uji/log.txt | cut -c1-230 | grep -v 'Davey\|nativeloader\|WindowManager:' | head -60; fi
  if grep -A12 "FATAL EXCEPTION" uji/log.txt | grep -q "$ID"; then gagal "Aplikasi crash: $(grep -A4 'FATAL EXCEPTION' uji/log.txt | tail -3 | tr '\n' ' ')"; else ok "Tidak ada crash"; fi
