@@ -162,7 +162,7 @@ body:has(#mM2.show:not(.closing)) #app{transform:translateX(-34px) scale(.985)}b
 const SB={url:'https://kwqthmgqmvkrmdfayinh.supabase.co',key:'sb_publishable_g9Mv456DBS7EGxcQLyW_Og_NGWCwFrx'}; // server Pesanin
 const CQ={url:'https://fpbdpiihxygjaqspcjka.supabase.co',key:'sb_publishable_KNVuDhoLGXh-rS-wLAOB3g_pl8blGD6'}; // server CASH Q, hanya untuk masuk dan mengambil produk
 const LEPAS=window.self===window.top&&/^https?:$/.test(location.protocol); // dibuka di alamat website sendiri
-const DEMO=!LEPAS||/[?&]coba\b/.test(location.search); // data contoh: hanya saat pratinjau atau alamat diberi ?coba
+const DEMO=window.self!==window.top||/[?&]coba\b/.test(location.search); // data contoh: hanya saat pratinjau atau alamat diberi ?coba
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ang=n=>Math.round(+n||0).toLocaleString('id-ID'),rp=n=>'Rp '+ang(n);
 const ls=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{return null}};
