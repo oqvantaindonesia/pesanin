@@ -298,7 +298,7 @@ const PR={owner:'Owner',admin:'Admin',manager:'Manager',kasir:'Kasir'},TB=[['das
 let maju='',fil='semua',RW=null,SS=null,PO=null;
 const lewat=t=>{const m=Math.floor((Date.now()-new Date(t))/6e4);return m<1?'baru saja':m<60?m+' menit lalu':Math.floor(m/60)+' jam lalu'},pukul=t=>new Date(t).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
 const tgl=(h,o)=>{const[y,m,d]=String(h).slice(0,10).split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('id-ID',o)};
-const dasar=()=>LEPAS?location.origin+location.pathname+(DEMO?'?coba':''):'https://oqvantaindonesia.github.io/pesanin/',alamat=(n,k=D.kode)=>dasar()+'#'+k+'-'+n;
+const dasar=()=>LEPAS?location.origin+location.pathname+(DEMO?'?coba':''):'https://pesanin.oqvantaid.com/',alamat=(n,k=D.kode)=>dasar()+'#'+k+'-'+n;
 const kartu=(n,k)=>{let s='';if(window.qrcode){const q=qrcode(0,'M');q.addData(alamat(n,k));q.make();s=q.createSvgTag({scalable:true,margin:0})}return`<div class="krt"><svg class="w" viewBox="0 0 300 92" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20c34 34 78 46 130 44 64-3 118-8 170-40v68H0z" fill="#c4161c"/></svg><img class="l1" src="logo-ikon.png" alt=""><img class="l2" src="logo-tulisan.png" alt="Pesanin by OQVANTA"><div class="c">${s||'QR belum bisa dibuat. Muat ulang halaman.'}</div><p>Scan untuk pesan di meja</p><b>Meja ${n}</b></div>`};
 const cap=o=>`<span class="pl ${o.tahap==='batal'?'a':o.tahap!=='baru'||o.lunas?'h':''}">${{batal:'Batal',selesai:'Selesai',siap:'Siap'}[o.tahap]||(D.cashq?o.lunas?'Lunas':'Belum bayar':'Baru')}</span>`;
 const isiO=o=>o.items.map(i=>`${i.qty}× ${i.nama}`).join(', '),kos=(i,t,x='')=>`<div class="ks2"><div class="bl">${ik(i)}</div><p>${t}</p>${x}</div>`;
